@@ -43,6 +43,7 @@ nav.tabs button.on{color:var(--green);border-color:var(--red)}
 .tag{font-size:11.5px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--soft);color:var(--green)}
 .tag.up{background:#eef0fb;color:#3b4aa0}
 .tag.end{background:#f3ece6;color:#8a6b55}
+.tag.soon{background:#fdecd9;color:#a64b00;font-weight:700}
 .tag.book{background:#fde8ef;color:#a3195b}
 .tag.leak{background:#fff1e0;color:#9a5b12}
 .item{font-weight:600;font-size:15px;line-height:1.3}
@@ -1395,11 +1396,14 @@ const esc = s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":
 const money = n=>n==null||isNaN(n)?"":"$"+Number(n).toLocaleString(undefined,{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const today = ()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const fmt = iso=>{const [y,m,d]=iso.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{month:"short",day:"numeric"})};
+const nextDay = iso=>{const [y,m,d]=iso.split("-").map(Number);const x=new Date(y,m-1,d+1);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
 function status(d){
   if(d.book) return {k:"book",t:d.book};
   const t=today();
   if(d.e<t) return d.early?{k:"end",t:"Early price · may return"}:{k:"end",t:"Ended"};
   if(d.s>t) return {k:"up",t:"Starts "+fmt(d.s)};
+  if(d.e===t) return {k:"soon",t:"Ends today"};
+  if(d.e===nextDay(t)) return {k:"soon",t:"Ends tomorrow"};
   return {k:"live",t:"Live now"};
 }
 // Picture icons by product keyword, then by category
@@ -1887,11 +1891,12 @@ function renderDeals(){
     if(F.store!=="All"&&d.store!==F.store)return false;
     if(F.cat!=="All"&&d.cat!==F.cat)return false;
     const st=status(d);
-    if(F.status==="Live now"&&st.k!=="live"&&st.k!=="book")return false;
+    if(F.status==="Live now"&&st.k!=="live"&&st.k!=="soon"&&st.k!=="book")return false;
+    if(F.status==="Ending soon"&&st.k!=="soon")return false;
     if(F.status==="Coming up"&&st.k!=="up")return false;
     if(q&&!(d.item+" "+d.store+" "+d.cat).toLowerCase().includes(q))return false;
     return true;
-  }).sort((a,b)=>{const o={live:0,book:1,up:2,end:3};return o[status(a).k]-o[status(b).k]});
+  }).sort((a,b)=>{const o={soon:0,live:1,book:2,up:3,end:4};return o[status(a).k]-o[status(b).k]});
   $("#dealGrid").innerHTML=list.length?list.map(d=>{
     const st=status(d), c=(STORES[d.store]||STORES.Other).c;
     return `<a class="card" href="${esc(shopUrl(d))}" target="_blank" rel="noopener">
@@ -1939,7 +1944,7 @@ function renderCountdown(){
   renderCountdown();
   chipRow($("#storeChips"),["All",...Object.keys(STORES).filter(s=>DEALS.some(d=>d.store===s))],"store");
   chipRow($("#catChips"),["All",...CATS.filter(c=>DEALS.some(d=>d.cat===c))],"cat");
-  chipRow($("#statusChips"),["All","Live now","Coming up"],"status");
+  chipRow($("#statusChips"),["All","Live now","Ending soon","Coming up"],"status");
   renderDeals(); renderDates(); renderSources();
   /* product photos are embedded at the very end of the page (photo-data) */
   const h=location.hash.slice(1); showTab(["deals","dates"].includes(h)?h:"deals");
